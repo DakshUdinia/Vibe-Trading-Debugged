@@ -263,7 +263,12 @@ def _resolve_profile(
                 raise CommitError(f"adjustment {key!r} is not a field of the selected profile")
             current = resolved[key]
             if isinstance(current, (int, float)) and isinstance(value, (int, float)):
-                if value > current:
+                # For floor fields (min_*), a LOWER value widens the permitted
+                # universe; for cap fields, a HIGHER value widens it. Narrowing
+                # must move the limit in the restrictive direction.
+                is_floor = key.startswith("min_")
+                widens = value < current if is_floor else value > current
+                if widens:
                     raise CommitError(
                         f"adjustment {key!r}={value} widens the rendered limit {current}; "
                         "widening must go through a fresh proposal"

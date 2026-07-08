@@ -481,11 +481,13 @@ def check_mandate(
         )
     signed = notional if intent.side == "buy" else -notional
     post_exposure = current_exposure + signed
-    if post_exposure > caps.max_total_exposure_usd:
+    # Cap gross exposure: a sell that overshoots the held long (or a naked
+    # short) makes post_exposure negative but still consumes exposure/leverage.
+    if abs(post_exposure) > caps.max_total_exposure_usd:
         return _breach(
             broker=broker, remote_tool=remote_tool, intent=intent,
             kind=BREACH_KIND_QUANTITATIVE, limit="max_total_exposure_usd",
-            limit_value=caps.max_total_exposure_usd, attempted_value=post_exposure,
+            limit_value=caps.max_total_exposure_usd, attempted_value=abs(post_exposure),
         )
 
     # 6. Gross leverage = post-trade gross exposure / account_funding_usd.

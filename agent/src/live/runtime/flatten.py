@@ -58,6 +58,24 @@ ReadPositionsFn = Callable[[], list[dict[str, Any]]]
 ReadOpenOrdersFn = Callable[[], list[dict[str, Any]]]
 
 
+def _submit_rejected(response: Any) -> str | None:
+    """Return an error string when a broker response is an error envelope.
+
+    Brokers signal a rejected order by returning ``{"status": "error", ...}``
+    without raising (see ``order_guard`` docstring), so a non-exception submit
+    is not proof of acceptance — the envelope must be inspected.
+    """
+    if not isinstance(response, dict):
+        return "non-dict broker response"
+    if str(response.get("status", "")).lower() == "error":
+        for key in ("error", "message", "detail"):
+            val = response.get(key)
+            if val:
+                return str(val)
+        return "broker returned error status"
+    return None
+
+
 def flatten_and_cancel(
     broker: str,
     submit: SubmitFn,
@@ -191,6 +209,21 @@ def _cancel_resting_orders(
                 str(exc),
             )
             continue
+        rejected = _submit_rejected(response)
+        if rejected is not None:
+            report["errors"].append(
+                {"phase": "cancel", "order_id": order_id, "error": rejected}
+            )
+            _audit(
+                broker,
+                _sweep_tool(broker, "cancel_order", _CANCEL_TOOL),
+                f"cancel order {order_id}",
+                request,
+                response,
+                "error",
+                rejected,
+            )
+            continue
         report["cancelled_order_ids"].append(order_id)
         _audit(
             broker,
@@ -256,6 +289,21 @@ def _flatten_open_positions(
                 None,
                 "error",
                 str(exc),
+            )
+            continue
+        rejected = _submit_rejected(response)
+        if rejected is not None:
+            report["errors"].append(
+                {"phase": "flatten", "symbol": symbol, "error": rejected}
+            )
+            _audit(
+                broker,
+                _sweep_tool(broker, "submit_order", _FLATTEN_TOOL),
+                intent,
+                request,
+                response,
+                "error",
+                rejected,
             )
             continue
         report["flatten_orders_submitted"].append(

@@ -35,7 +35,11 @@ def load_preset(name: str) -> dict:
     Raises:
         FileNotFoundError: If the preset file does not exist.
     """
-    path = PRESETS_DIR / f"{name}.yaml"
+    path = (PRESETS_DIR / f"{name}.yaml").resolve()
+    # Contain the resolved path to PRESETS_DIR so a name like "../../etc/x"
+    # cannot escape the bundled presets directory (path traversal).
+    if PRESETS_DIR.resolve() not in path.parents:
+        raise FileNotFoundError(f"Preset {name!r} not found.")
     if not path.exists():
         available = [p.stem for p in PRESETS_DIR.glob("*.yaml")] if PRESETS_DIR.exists() else []
         raise FileNotFoundError(

@@ -253,7 +253,7 @@ function ReportRow({ run }: { run: RunListItem }) {
 }
 
 function StatusBadge({ status }: { status: string }) {
-  const normalized = status.toLowerCase();
+  const normalized = (status ?? "").toLowerCase();
   const ok = ["success", "done", "completed", "complete"].includes(normalized);
   return (
     <span

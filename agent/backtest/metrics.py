@@ -185,8 +185,13 @@ def calc_metrics(
     port_ret = equity_curve.pct_change().fillna(0.0)
 
     total_ret = float(equity_curve.iloc[-1] / initial_cash - 1)
-    ann_ret = float((1 + total_ret) ** (bpy / max(n, 1)) - 1)
+    # Clamp growth at 0: equity wiped to <= 0 would make the fractional power
+    # of a negative base return a complex number.
+    growth = max(1 + total_ret, 0.0)
+    ann_ret = float(growth ** (bpy / max(n, 1)) - 1)
     vol = float(port_ret.std())
+    if not np.isfinite(vol):  # single-observation curve: std(ddof=1) is NaN
+        vol = 0.0
     sharpe = float(port_ret.mean() / (vol + 1e-10) * np.sqrt(bpy))
 
     # Drawdown
@@ -199,6 +204,8 @@ def calc_metrics(
     # Sortino
     downside = port_ret[port_ret < 0]
     downside_std = float(downside.std()) if len(downside) > 1 else 1e-10
+    if not np.isfinite(downside_std):  # single downside obs: std(ddof=1) is NaN
+        downside_std = 1e-10
     sortino = float(port_ret.mean() / (downside_std + 1e-10) * np.sqrt(bpy))
 
     trade_stats = win_rate_and_stats(trades)

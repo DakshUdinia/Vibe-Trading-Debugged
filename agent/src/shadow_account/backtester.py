@@ -358,7 +358,12 @@ def _attribution_or_zero(
     combined: dict[str, float],
 ) -> tuple[AttributionBreakdown, float, float]:
     """Compute attribution if the journal is available, else return zeros."""
-    shadow_pnl = float(combined.get("total_return_abs") or combined.get("total_pnl") or 0.0)
+    # Prefer total_return_abs, then total_pnl; a legitimate 0.0 must not be
+    # skipped by `or`-coalescing (a flat result is a real value, not missing).
+    _shadow_pnl = combined.get("total_return_abs")
+    if _shadow_pnl is None:
+        _shadow_pnl = combined.get("total_pnl")
+    shadow_pnl = float(_shadow_pnl if _shadow_pnl is not None else 0.0)
     if not journal_path:
         return _zero_attribution(), shadow_pnl, 0.0
     path = Path(journal_path)

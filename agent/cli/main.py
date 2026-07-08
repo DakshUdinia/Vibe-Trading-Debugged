@@ -1078,7 +1078,12 @@ def _handle_proposal_reply(text: str, ctx: InteractiveContext) -> bool:
 
     proposal = ctx.pending_proposal or {}
     profiles = proposal.get("profiles") or []
-    valid_ordinals = {p.get("ordinal") for p in profiles}
+    valid_ordinals = set()
+    for p in profiles:
+        try:
+            valid_ordinals.add(int(p.get("ordinal")))
+        except (TypeError, ValueError):
+            continue
     if valid_ordinals and ordinal not in valid_ordinals:
         console.print(
             f"[yellow]No option [{ordinal}] in this proposal.[/yellow] "
